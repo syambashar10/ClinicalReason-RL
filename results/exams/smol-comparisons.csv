@@ -1,0 +1,7 @@
+dataset,method,control,delta,low,high,wins,losses,p,p_holm
+medmcqa,dpo,continued,-0.0078125,-0.046875,0.03125,3,4,1.0,1.0
+medmcqa,ppo,continued,-0.015625,-0.0703125,0.0390625,5,7,0.7744140625,1.0
+medmcqa,grpo,continued,0.0,-0.046875,0.046875,4,4,1.0,1.0
+medqa,dpo,continued,-0.0234375,-0.0703125,0.0234375,3,6,0.5078125,1.0
+medqa,ppo,continued,0.0078125,-0.046875,0.0625,8,7,1.0,1.0
+medqa,grpo,continued,-0.0078125,-0.0625,0.046875,6,7,1.0,1.0

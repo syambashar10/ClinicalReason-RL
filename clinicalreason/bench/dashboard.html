@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClinicalReason-RL | Order sensitivity</title>
+<style>
+:root{--ink:#162932;--muted:#526670;--line:#cad6d8;--accent:#006d62;--pale:#def2ed;--rust:#9a442b}
+*{box-sizing:border-box}body{margin:0;background:#f7f8f5;color:var(--ink);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1100px;margin:auto;padding:32px 5% 52px}header,nav,.flex,.bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{font:600 13px monospace;color:var(--accent);padding-bottom:16px;border-bottom:2px solid var(--accent);letter-spacing:.05em}h1,h2{font:normal clamp(36px,5vw,60px)/1.03 Georgia,serif;letter-spacing:-.035em;margin:35px 0 16px;max-width:890px}h2{font-size:31px;margin:0 0 10px}p{max-width:820px;margin:8px 0 14px}p,small{color:var(--muted)}nav{margin:26px 0 20px;justify-content:start}label{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;flex-wrap:wrap}select,button{cursor:pointer;border:1px solid #91aaa9;color:var(--ink);padding:9px 12px;border-radius:6px;background:white;font:normal 15px system-ui;max-width:100%}button:hover,button:focus{background:var(--pale)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}article{border:1px solid var(--line);padding:20px;background:white;border-radius:9px}article:first-child{background:#114544;color:white}article:first-child small{color:#d5f1ed}article strong{display:block;font:normal 40px Georgia;letter-spacing:-.04em;margin:6px 0}section{padding:27px 0;border-bottom:1px solid var(--line)}.scroll{overflow:auto;margin:16px 0 10px}table{width:100%;border-collapse:collapse;font-size:14px;text-align:right;white-space:nowrap}th,td{border-bottom:1px solid var(--line);padding:10px}th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}td:first-child,th:first-child{text-align:left;padding-left:4px}tr.active{background:var(--pale);color:#004943}td svg{display:block;width:170px}td button{background:transparent;border:none;padding:0 4px;color:var(--accent);text-decoration:underline;text-underline-offset:3px;font-size:14px}td button:focus-visible{outline:2px solid var(--ink)}
+.bar{margin-top:17px}#strip{display:grid;grid-template-columns:repeat(32,1fr);gap:4px;margin:18px 0}.square{padding:0;border:1px solid transparent;aspect-ratio:1;border-radius:3px}.correct{background:var(--accent)}.wrong{background:#dfbfae}.moves{background:#798eac}.square.selected{outline:2px solid #192632;outline-offset:1px}.square:hover{border:1px solid black;filter:brightness(1.1)}.legend{display:flex;gap:15px;flex-wrap:wrap;font-size:13px}.legend i{display:inline-block;width:11px;height:11px;margin-right:4px;border-radius:2px}#detail{margin:16px 0 4px;padding:16px;background:white;border:1px solid var(--line);border-radius:7px}#perms{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}#perms span{border-radius:4px;font:14px monospace;padding:9px}.good{background:var(--pale);color:#06433c}.miss{background:#f5e4dc;color:#7c351f}footer{padding:25px 0;font-size:14px}a{color:var(--accent)}
+@media(max-width:690px){main{padding:20px 4%}.cards{grid-template-columns:1fr;gap:8px}article{padding:14px}article strong{font-size:34px}#strip{grid-template-columns:repeat(16,1fr)}label{width:100%;justify-content:space-between}header{font-size:11px}td,th{padding:8px}nav{gap:9px}h1{margin-top:25px}}
+@media print{.scroll{overflow:visible}td svg{width:112px}button{border:none}section,.cards{break-inside:avoid}}
+</style>
+</head>
+<body><main>
+<header><span>CLINICALREASON-RL / 02</span><span>EXAM BENCHMARKS</span></header>
+<h1>Does the answer survive a change in order?</h1>
+<p>Moving the first answer to the end changes its letter. A model that recognizes the same answer should follow it. Compare the original score with the decisions that survive rearrangement.</p>
+<nav>
+<label>Model <select id="model"><option value="qwen">Qwen2.5 · 0.5B</option><option value="smol">SmolLM2 · 135M</option><option value="smol4">SmolLM2 · 135M · NF4</option></select></label>
+<label>Exam <select id="exam"><option value="medqa">MedQA</option><option value="medmcqa">MedMCQA</option></select></label>
+<label>Method <select id="method"></select></label>
+</nav>
+<div class="cards" id="cards" aria-live="polite"></div>
+<section>
+<h2>Compare training methods</h2>
+<p>Each row uses the same 128 held-out questions. The line shows the 95% Wilson interval. The dashed mark shows the score from always choosing A. Select a method to inspect its predictions.</p>
+<div class="scroll"><table><thead><tr><th>Method</th><th>Accuracy</th><th style="text-align:center">0 to 100%</th><th>95% interval</th><th>Changed¹</th><th>Top letter</th></tr></thead><tbody id="scores"></tbody></table></div>
+<small id="baseline"></small>
+</section>
+<section>
+<h2>Inspect the decisions</h2>
+<p>Each square represents one question. Select a square to see the original answer identities in display order. The arrow points to the answer the model picked, mapped back to the original letters.</p>
+<div class="legend"><span><i class="correct"></i>Always correct</span><span><i class="moves"></i>Changed answer</span><span><i class="wrong"></i>Consistently wrong</span></div>
+<div id="strip"></div><div id="detail" aria-live="polite"><div id="item"></div><div id="perms"></div></div>
+<small>Question text is omitted. The short ID refers to the normalized question stem. Some questions refer explicitly to option order.</small>
+</section>
+<section id="pool"><h2>Average the four orders</h2><p id="pooled"></p><small id="filtered"></small></section>
+<section><h2>Did post-training help?</h2>
+<p>The control continues supervised training for the same number of extra updates. Differences are in percentage points. Wins and losses count questions where just one of the two methods is correct.</p>
+<div class="scroll"><table><thead><tr><th>Method</th><th>Difference</th><th>95% paired interval</th><th>Wins</th><th>Losses</th><th>Adjusted p</th></tr></thead><tbody id="tests"></tbody></table></div>
+<small>10,000 paired bootstrap samples. Two-sided exact McNemar tests with Holm correction over six comparisons per model configuration. The intervals are unadjusted.</small>
+</section>
+<footer><b>Scope and reproducibility</b><p id="note"></p>
+<p>Predictions average probabilities over seeds 7, 19 and 43 before choosing a letter. The base model is deterministic. Fine-tuning uses one final-layer adapter. These are small, exploratory samples of <a href="https://huggingface.co/datasets/GBaker/MedQA-USMLE-4-options">MedQA</a> and <a href="https://huggingface.co/datasets/openlifescienceai/medmcqa">MedMCQA</a>. No patient outcomes were studied. The models are unsuitable for clinical decisions.</p></footer>
+</main>
+<script>
+const D=/*PAYLOAD*/;
+const $=id=>document.getElementById(id);
+const names={base:'Base',sft:'SFT',continued:'Continued SFT',dpo:'DPO',ppo:'PPO',grpo:'GRPO',grpo_no_kl:'GRPO without KL',grpo_uniform:'Balanced GRPO'};
+const pct=x=>(100*x).toFixed(1)+'%',pp=x=>(x>0?'+':'')+(100*x).toFixed(1);
+for(const [value,text] of Object.entries(names)) $('method').add(new Option(text,value));
+let current=0;
+function draw(){
+ const group=$('model').value, d=D[group], src=$('exam').value, method=$('method').value;
+ const selected=r=>r.dataset===src;
+ const ids=d.src.map((s,i)=>i).filter(i=>d.src[i]===src);
+ const a=ids.filter(i=>d.gold[i]===0).length;
+ const pred=d.cases[method], orders=pred[0].length;
+ const n=ids.filter(i=>pred[i][0]===d.gold[i]).length;
+ const kept=ids.filter(i=>pred[i].every(c=>c===d.gold[i])).length;
+ const consistent=ids.filter(i=>new Set(pred[i]).size===1).length;
+ $('cards').innerHTML=[['Original order',n+' / 128',pct(n/128)+' correct'],['Correct in all '+orders+' orders',kept+' / 128',n-kept+' original successes lost'],['Same answer every time',consistent+' / 128',consistent-kept+' consistently wrong']].map(([a,b,c])=>'<article>'+a+'<strong>'+b+'</strong><small>'+c+'</small></article>').join('');
+ $('scores').innerHTML=d.scores.filter(selected).map(r=>`<tr class="${r.method===method?'active':''}"><td><button data-method="${r.method}">${names[r.method]}</button></td><td>${pct(r.accuracy)}</td><td><svg viewBox="0 0 170 18" aria-hidden="true"><path stroke="#cad6d8" d="M2 9H168"/><path stroke="#98432b" stroke-dasharray="2 2" d="M${2+166*a/128} 0v18"/><path stroke="#007569" stroke-width="3" d="M${2+166*r.low} 9H${2+166*r.high}"/><circle cx="${2+166*r.accuracy}" cy="9" r="4.5" fill="#102d34"/></svg></td><td>${pct(r.low)} – ${pct(r.high)}</td><td>${pct(r.changed)}</td><td>${r.most_frequent} · ${pct(r.peak_share)}</td></tr>`).join('');
+ $('baseline').textContent='¹ Changed after the first rotation. Always choosing A scores '+a+'/128 ('+pct(a/128)+'). Uniform guessing has an expected accuracy of 25%.';
+ $('tests').innerHTML=d.comparisons.filter(selected).map(r=>`<tr><td>${names[r.method]}</td><td>${pp(r.delta)}</td><td>${pp(r.low)} to ${pp(r.high)}</td><td>${r.wins}</td><td>${r.losses}</td><td>${(+r.p_holm).toFixed(3)}</td></tr>`).join('');
+ $('strip').innerHTML=ids.map((i,j)=>`<button data-case="${j}" aria-label="Question ${j+1}" title="Question ${j+1}" class="square ${new Set(pred[i]).size>1?'moves':pred[i][0]===d.gold[i]?'correct':'wrong'}"></button>`).join('');
+ function choose(j){
+  current=j;
+  const i=ids[j];
+  for(const e of $('strip').children)e.classList.toggle('selected',+e.dataset.case===j);
+  $('item').textContent='Question '+(j+1)+'   ·   '+d.keys[i]+'   ·   Correct answer '+ 'ABCD'[d.gold[i]];
+  $('perms').innerHTML=pred[i].map((v,k)=>'<span class="'+(v===d.gold[i]?'good':'miss')+'">'+'ABCDABCD'.slice(k,k+4)+' → '+'ABCD'[v]+'</span>').join('');
+ }
+ $('strip').onclick=e=>{if(e.target.dataset.case!==undefined)choose(+e.target.dataset.case)};
+ choose(current);
+ $('pool').hidden=group!=='qwen';
+ if(group==='qwen'){
+  const rows=D.audit.filter(r=>selected(r)&&r.method===method),r=rows.find(r=>r.scope==='all'),f=rows.find(r=>r.scope==='filtered');
+  $('pooled').textContent='Averaging the probabilities after mapping each choice back to its original position gives '+pct(r.pooled)+' accuracy. Compared with one pass, that is '+r.wins+' gains and '+r.losses+' losses across 128 questions. This costs four prompts per question.';
+  $('filtered').textContent='Excluding possible references to answer order leaves '+f.n+' questions. On that subset the original score is '+pct(f.original)+' and the four-pass score is '+pct(f.pooled)+'. The filter is heuristic.';
+ }
+ $('note').textContent='Scores use cached activations. In a separate check on the seed-7 GRPO adapter, direct model inference agreed with '+d.replay.agreements+' of '+d.replay.n+' cached choices. Reduced precision can change close decisions.';
+}
+$('scores').onclick=e=>{if(e.target.dataset.method){$('method').value=e.target.dataset.method;draw()}};
+for(const id of ['model','exam','method'])$(id).onchange=draw;
+draw();
+</script></body></html>

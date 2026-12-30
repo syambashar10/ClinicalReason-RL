@@ -1,0 +1,23 @@
+{
+  "seeds": [
+    7,
+    19,
+    43
+  ],
+  "steps": 40,
+  "sft": 140,
+  "out": "runs/language",
+  "device": "cpu",
+  "language": true,
+  "save": true,
+  "preferences": null,
+  "torch": "2.16.0+cpu",
+  "world_size": 1,
+  "weights": [
+    1.3398510217666626,
+    0.9294203519821167,
+    -1.0390775203704834,
+    -0.5568898320198059
+  ],
+  "pairs": 19968
+}

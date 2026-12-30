@@ -1,0 +1,44 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OMP_NUM_THREADS: "1"
+      HF_HUB_OFFLINE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -e '.[dev,bench]'
+      - run: ruff check . && ruff format --check . && python -m pytest -q
+      - run: node tests/viewer.mjs
+      - run: python -m torch.distributed.run --standalone --nproc-per-node 2 -m clinicalreason.train --steps 2 --sft 3 --seeds 7 --out runs/ddp
+      - run: python -m clinicalreason.report runs/ddp
+      - run: python -m clinicalreason.bench.snapshot check
+  container:
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t clinicalreason:cpu .
+      - run: docker run --rm clinicalreason:cpu
+      - uses: docker/login-action@v3
+        if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}"
+          docker tag clinicalreason:cpu "$image"
+          docker push "$image"

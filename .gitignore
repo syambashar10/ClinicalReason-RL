@@ -1,0 +1,14 @@
+.venv/
+*.egg-info/
+*.pt
+build/
+dist/
+runs/
+reviews/
+.pytest_cache/
+.ruff_cache/
+.cache/
+sources/
+mlruns/
+*.db
+__pycache__/

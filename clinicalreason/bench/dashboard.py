@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from .analyze import ORDER, load
+from .permutations import load as load_orders
 from .snapshot import GROUPS, SEEDS, unpack
 
 
@@ -17,6 +18,17 @@ def build(snapshot, destination):
             return list(csv.DictReader(f))
 
     data = {"audit": rows("qwen-audit.csv")}
+    followup = load_orders(snapshot / "orders.csv")
+    data["followup"] = [
+        {
+            "id": item[:10],
+            "gold": group["ABCD"]["gold"],
+            "choices": [
+                [r["order"], r["choice"], int(r["tie"])] for r in group.values()
+            ],
+        }
+        for item, group in followup.items()
+    ]
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         unpack(snapshot, folder)

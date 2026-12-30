@@ -21,6 +21,7 @@ jobs:
       - run: python -m torch.distributed.run --standalone --nproc-per-node 2 -m clinicalreason.train --steps 2 --sft 3 --seeds 7 --out runs/ddp
       - run: python -m clinicalreason.report runs/ddp
       - run: python -m clinicalreason.bench.snapshot check
+      - run: python -m clinicalreason.bench.figures && git diff --exit-code -- docs/figures
   container:
     permissions:
       contents: read

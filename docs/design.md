@@ -45,3 +45,27 @@ For each method the score CSV includes macro recall, the sum-over-classes Brier 
 ## Further reading
 
 [LoRA](https://arxiv.org/abs/2106.09685) · [QLoRA](https://arxiv.org/abs/2305.14314) · [DPO](https://arxiv.org/abs/2305.18290) · [PPO](https://arxiv.org/abs/1707.06347) · [GRPO](https://arxiv.org/abs/2402.03300) · [MedQA](https://arxiv.org/abs/2009.13081) · [MedMCQA](https://proceedings.mlr.press/v174/pal22a.html)
+
+## Where the adapter enters the computation
+
+Only the last decoding position contributes to the four-way decision. The frozen network supplies the same two vectors to every training arm. The adapter adds a learned correction before normalization.
+
+```mermaid
+flowchart TD
+    P["Tokenized question and options"] --> F["Frozen transformer"]
+    F --> U["Down projection input u"]
+    F --> Z["Residual z before RMSNorm"]
+    U --> A["Projection A to rank 8"]
+    A --> B["Projection B and scale by 2"]
+    Z --> S["Add residual and update"]
+    B --> S
+    S --> N["RMSNorm"]
+    N --> H["Four vocabulary rows"]
+    H --> D["Distribution over A, B, C, D"]
+    D --> L["Training loss"]
+    L -.->|"Adapter gradients"| A
+    D --> V["Align answer identities"]
+    V --> E["Paired evaluation"]
+```
+
+The diagram omits PPO's separate value head. Its regression target is the return from the sampled answer. The policy is scored against a frozen reference after supervised initialization. Full training and comparison commands are in the [reproduction guide](reproduce.md).

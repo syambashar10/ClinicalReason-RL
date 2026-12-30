@@ -14,7 +14,7 @@ python -m clinicalreason.bench.audit runs/inspect/qwen
 python -m clinicalreason.bench.dashboard
 ```
 
-The scorecard is written to docs/scorecard.html. To use the included PEFT weights, extract the full download. Git stores compact score archives and the download adds runs/final, including 63 trained adapters. Each adapter requires its matching backbone and precision. The optional SQLite tracker is rebuilt on a new study run.
+The scorecard is written to docs/scorecard.html. The separate training archive adds runs/final with 63 trained adapters. On a Git clone, run the study to create fresh adapters. Each adapter requires its matching backbone and precision. The optional SQLite tracker is rebuilt on a new study run.
 
 ## Run the three configurations
 
@@ -44,6 +44,10 @@ python -m clinicalreason.bench.audit runs/local --flag-from sources
 ```
 
 Use new output directories between studies. For SmolLM2 change the model flag to smol for both data and extraction, use a different cache path and omit the rotation audit. Add --nf4 to extraction to quantize that backbone. The training step reads the cache and needs no model download. The adapter replay step needs the original model files.
+
+## Additional order test
+
+The [24-order follow-up](order-study.md) has its own data selection and inference command. It is separate from the three-configuration study. The Git download includes scores and scripts. The adapter files are part of the separate archive distribution only.
 
 ## Optional hardware paths
 

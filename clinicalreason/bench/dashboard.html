@@ -11,13 +11,20 @@ header{font:600 13px monospace;color:var(--accent);padding-bottom:16px;border-bo
 .bar{margin-top:17px}#strip{display:grid;grid-template-columns:repeat(32,1fr);gap:4px;margin:18px 0}.square{padding:0;border:1px solid transparent;aspect-ratio:1;border-radius:3px}.correct{background:var(--accent)}.wrong{background:#dfbfae}.moves{background:#798eac}.square.selected{outline:2px solid #192632;outline-offset:1px}.square:hover{border:1px solid black;filter:brightness(1.1)}.legend{display:flex;gap:15px;flex-wrap:wrap;font-size:13px}.legend i{display:inline-block;width:11px;height:11px;margin-right:4px;border-radius:2px}#detail{margin:16px 0 4px;padding:16px;background:white;border:1px solid var(--line);border-radius:7px}#perms{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}#perms span{border-radius:4px;font:14px monospace;padding:9px}.good{background:var(--pale);color:#06433c}.miss{background:#f5e4dc;color:#7c351f}footer{padding:25px 0;font-size:14px}a{color:var(--accent)}
 @media(max-width:690px){main{padding:20px 4%}.cards{grid-template-columns:1fr;gap:8px}article{padding:14px}article strong{font-size:34px}#strip{grid-template-columns:repeat(16,1fr)}label{width:100%;justify-content:space-between}header{font-size:11px}td,th{padding:8px}nav{gap:9px}h1{margin-top:25px}}
 @media print{.scroll{overflow:visible}td svg{width:112px}button{border:none}section,.cards{break-inside:avoid}}
+
+#allOrders{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+#allOrders div{display:grid;gap:5px}
+#allOrders b{font-size:14px}
+#allOrders span{padding:6px 9px;border-radius:4px;font:14px monospace}
+#followup{scroll-margin-top:10px}
+@media(max-width:700px){#allOrders{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px} #allOrders span{font-size:12px;padding:5px}}
 </style>
 </head>
 <body><main>
 <header><span>CLINICALREASON-RL / 02</span><span>EXAM BENCHMARKS</span></header>
 <h1>Does the answer survive a change in order?</h1>
 <p>Moving the first answer to the end changes its letter. A model that recognizes the same answer should follow it. Compare the original score with the decisions that survive rearrangement.</p>
-<nav>
+<a href="#followup">Jump to the separate 24-order test ↓</a><nav>
 <label>Model <select id="model"><option value="qwen">Qwen2.5 · 0.5B</option><option value="smol">SmolLM2 · 135M</option><option value="smol4">SmolLM2 · 135M · NF4</option></select></label>
 <label>Exam <select id="exam"><option value="medqa">MedQA</option><option value="medmcqa">MedMCQA</option></select></label>
 <label>Method <select id="method"></select></label>
@@ -41,6 +48,14 @@ header{font:600 13px monospace;color:var(--accent);padding-bottom:16px;border-bo
 <p>The control continues supervised training for the same number of extra updates. Differences are in percentage points. Wins and losses count questions where just one of the two methods is correct.</p>
 <div class="scroll"><table><thead><tr><th>Method</th><th>Difference</th><th>95% paired interval</th><th>Wins</th><th>Losses</th><th>Adjusted p</th></tr></thead><tbody id="tests"></tbody></table></div>
 <small>10,000 paired bootstrap samples. Two-sided exact McNemar tests with Holm correction over six comparisons per model configuration. The intervals are unadjusted.</small>
+</section>
+<section id="followup">
+<h2>Beyond the four rotations</h2>
+<p>This separate check uses the original Qwen model on 32 additional MedQA questions. Eleven were correct in the original order, three in all four rotations and one in every possible order. The controls above apply only to the main study.</p>
+<label>Follow-up question <select id="probe"></select></label>
+<p id="probeText" aria-live="polite"></p>
+<div id="allOrders"></div>
+<small>The letter after each arrow identifies the chosen answer in the original question. A star marks a tie for the highest score. Ties select the earliest displayed position.</small>
 </section>
 <footer><b>Scope and reproducibility</b><p id="note"></p>
 <p>Predictions average probabilities over seeds 7, 19 and 43 before choosing a letter. The base model is deterministic. Fine-tuning uses one final-layer adapter. These are small, exploratory samples of <a href="https://huggingface.co/datasets/GBaker/MedQA-USMLE-4-options">MedQA</a> and <a href="https://huggingface.co/datasets/openlifescienceai/medmcqa">MedMCQA</a>. No patient outcomes were studied. The models are unsuitable for clinical decisions.</p></footer>
@@ -86,4 +101,27 @@ function draw(){
 $('scores').onclick=e=>{if(e.target.dataset.method){$('method').value=e.target.dataset.method;draw()}};
 for(const id of ['model','exam','method'])$(id).onchange=draw;
 draw();
+for(const [i,row] of D.followup.entries()) $('probe').add(new Option((i+1)+' · '+row.id,i));
+function inspectOrder(){
+ const {gold,choices}=D.followup[Number($('probe').value)];
+ const hits=choices.filter(([,v])=>v===gold).length;
+ $('probeText').textContent='Correct answer '+gold+' · '+hits+' of 24 orders correct';
+ const columns=[...'ABCD'].map((letter,i)=>{
+  const column=document.createElement('div');
+  const title=document.createElement('b');
+  title.textContent='Correct in slot '+letter;
+  column.append(title);
+  for(const [order,answer,tied] of choices){
+   if(order[i]!==gold)continue;
+   const cell=document.createElement('span');
+   cell.textContent=order+' → '+answer+(tied?' *':'');
+   cell.className=gold===answer?'good':'miss';
+   column.append(cell);
+  }
+  return column;
+ });
+ $('allOrders').replaceChildren(...columns);
+}
+$('probe').onchange=inspectOrder;
+inspectOrder();
 </script></body></html>
